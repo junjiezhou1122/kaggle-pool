@@ -22,6 +22,7 @@ from kaggle_pool.kaggle_driver import (
     get_kernel_status,
     import_default_credentials,
     pull_kernel_output,
+    save_account_credentials,
 )
 from kaggle_pool.models import AccelSpec
 from kaggle_pool.pool import (
@@ -149,6 +150,45 @@ def cmd_account(args: argparse.Namespace) -> int:
         note = " (added to config.yaml)" if added else ""
         print(f"Imported Kaggle credentials -> account '{args.name}' ({dest}){note}")
         return 0
+    if sub == "add":
+        payload: dict = {}
+        if getattr(args, "payload_stdin", False):
+            raw = sys.stdin.read().strip()
+            payload = json.loads(raw) if raw else {}
+        elif getattr(args, "file", None):
+            payload = json.loads(Path(args.file).read_text(encoding="utf-8"))
+        else:
+            user = args.username or input("Kaggle username: ").strip()
+            secret = input("Kaggle API key (or KGAT_ token): ").strip()
+            payload = {"username": user, "key": secret}
+
+        dest = save_account_credentials(
+            args.name,
+            username=payload.get("username"),
+            key=payload.get("key"),
+            token=payload.get("token"),
+            kaggle_json=payload if ("username" in payload and "key" in payload) else None,
+        )
+        added = ensure_account_in_config(args.name)
+        health = (
+            {"ok": True, "skipped": True}
+            if getattr(args, "no_check", False)
+            else check_account_health(args.name, ssl_retries=load_config().defaults.ssl_retries)
+        )
+        out = {
+            "ok": bool(health.get("ok")),
+            "account": args.name,
+            "username": read_account_username(args.name),
+            "creds_saved": dest.exists(),
+            "added_to_config": added,
+            "error": health.get("error"),
+        }
+        if getattr(args, "as_json", False):
+            print(json.dumps(out, indent=2))
+        else:
+            st = "OK" if out["ok"] else f"FAIL ({out['error']})"
+            print(f"Saved Kaggle account '{args.name}' (user={out['username'] or '-'}) -> {st}")
+        return 0 if out["ok"] else 1
     if sub == "list":
         cfg = load_config()
         if not cfg.accounts:
@@ -246,6 +286,13 @@ def build_parser() -> argparse.ArgumentParser:
     ac_sub = ac.add_subparsers(dest="acct_cmd", required=True)
     ac_imp = ac_sub.add_parser("import", help="Import default ~/.kaggle/credentials.json (or kaggle.json) into an isolated account")
     ac_imp.add_argument("name", help="Account name (e.g. main)")
+    ac_add = ac_sub.add_parser("add", help="Add Kaggle credentials into an isolated account (0600)")
+    ac_add.add_argument("name", help="Account name (e.g. main)")
+    ac_add.add_argument("--username", type=str, default="", help="Kaggle username (interactive mode)")
+    ac_add.add_argument("--file", type=str, default="", help="Path to kaggle.json")
+    ac_add.add_argument("--payload-stdin", action="store_true", help="Read JSON credentials payload from stdin")
+    ac_add.add_argument("--no-check", action="store_true", help="Skip live Kaggle API health check")
+    ac_add.add_argument("--json", dest="as_json", action="store_true", help="JSON output")
     ac_ls = ac_sub.add_parser("list", help="List configured Kaggle accounts")
     ac_ls.add_argument("--fast", action="store_true", help="Skip API health check")
     ac.set_defaults(func=cmd_account)

@@ -197,3 +197,47 @@ def import_default_credentials(account: str) -> Path:
     dest.write_bytes(src.read_bytes())
     os.chmod(dest, 0o600)
     return dest
+
+
+def save_account_credentials(
+    account: str,
+    *,
+    username: Optional[str] = None,
+    key: Optional[str] = None,
+    token: Optional[str] = None,
+    kaggle_json: Optional[dict] = None,
+) -> Path:
+    """Persist Kaggle credentials (0600) into an isolated account directory."""
+    import json as _json
+    import re as _re
+
+    if not _re.match(r"^[a-zA-Z0-9][a-zA-Z0-9_-]{0,31}$", account or ""):
+        raise ValueError("Invalid account name (use letters, digits, -, _)")
+
+    doc: dict = {}
+    if isinstance(kaggle_json, dict) and kaggle_json:
+        doc = dict(kaggle_json)
+    else:
+        if username:
+            doc["username"] = username.strip()
+        if key:
+            doc["key"] = key.strip()
+        if token:
+            doc["key"] = token.strip() if "username" in doc and not key else doc.get("key")
+            if not doc.get("key"):
+                doc["token"] = token.strip()
+
+    if not doc.get("key") and not doc.get("token"):
+        raise ValueError("Kaggle credentials require 'key' (with 'username') or 'token'")
+    if doc.get("key") and not doc.get("username"):
+        raise ValueError("Kaggle API key requires 'username'")
+
+    dest_dir = account_config_dir(account)
+    dest_dir.mkdir(parents=True, exist_ok=True, mode=0o700)
+    fname = "kaggle.json" if doc.get("username") and doc.get("key") else "credentials.json"
+    dest = dest_dir / fname
+    tmp = dest.with_suffix(".json.tmp")
+    tmp.write_text(_json.dumps(doc), encoding="utf-8")
+    os.chmod(tmp, 0o600)
+    tmp.replace(dest)
+    return dest

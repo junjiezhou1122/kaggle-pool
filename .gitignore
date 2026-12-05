@@ -1,0 +1,12 @@
+__pycache__/
+*.py[cod]
+*.egg-info/
+dist/
+build/
+.venv/
+.pytest_cache/
+.DS_Store
+config.yaml
+credentials.json
+kaggle.json
+jobs.json

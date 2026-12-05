@@ -1,0 +1,24 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "kaggle-pool"
+version = "0.1.0"
+description = "Multi-account Kaggle GPU (T4 x2) / TPU (v5e-8) batch compute pool with transparent code bundling, auto account failover, log streaming, and artifact retrieval."
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+dependencies = [
+    "pyyaml>=6.0",
+]
+
+[project.scripts]
+kaggle-pool = "kaggle_pool.cli:main"
+kpool = "kaggle_pool.cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/kaggle_pool"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

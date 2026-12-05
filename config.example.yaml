@@ -1,0 +1,19 @@
+# Example configuration for kaggle-pool
+# Copy to ~/.config/kaggle-pool/config.yaml and customize.
+# Credentials live isolated in ~/.config/kaggle-pool/accounts/<name>/ (never committed to Git).
+
+defaults:
+  internet: true
+  private: true
+  poll_interval: 15
+  timeout_s: 0         # 0 = Kaggle default max (up to 12h)
+  ssl_retries: 3
+  max_bundle_mb: 15    # Max inline zip+base64 bundle size for multi-file dirs
+
+accounts:
+  - name: main
+    priority: 1
+    enabled: true
+  - name: backup
+    priority: 2
+    enabled: true
